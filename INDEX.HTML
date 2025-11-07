@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cloud Computing Word Guess Game</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #00b4db, #0083b0);
+      color: white;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+
+    .game-container {
+      margin-top: 60px;
+      background: rgba(255, 255, 255, 0.08);
+      display: inline-block;
+      padding: 28px 36px;
+      border-radius: 16px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+      min-width: 320px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 12px;
+      color: #fff;
+    }
+
+    .hint {
+      font-size: 1rem;
+      margin-bottom: 12px;
+      color: #ffe082;
+      min-height: 40px;
+    }
+
+    .word {
+      font-size: 1.8rem;
+      letter-spacing: 8px;
+      margin: 12px 0;
+      white-space: pre-wrap;
+    }
+
+    input {
+      padding: 10px;
+      font-size: 1rem;
+      border-radius: 6px;
+      border: none;
+      text-align: center;
+      width: 60%;
+      box-sizing: border-box;
+    }
+
+    button {
+      padding: 10px 16px;
+      margin-left: 8px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      background: #ffd54f;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+
+    button:hover {
+      background: #ffca28;
+      transform: translateY(-2px);
+    }
+
+    .message {
+      margin-top: 12px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      min-height: 28px;
+    }
+
+    .score {
+      margin-top: 14px;
+      font-size: 1rem;
+      color: #c8e6c9;
+    }
+
+    .timer {
+      margin-top: 8px;
+      font-size: 1.05rem;
+      color: #fff59d;
+    }
+
+    .controls {
+      margin-top: 12px;
+    }
+
+    .small {
+      font-size: 0.9rem;
+      opacity: 0.9;
+      color: #e0f7fa;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>☁️ Cloud Computing Word Guess Game ☁️</h1>
+    <div class="hint" id="hint">Hint will appear here</div>
+
+    <div class="word" id="wordDisplay">_ _ _</div>
+    <div class="timer" id="timer">Time Left: 15s</div>
+
+    <div class="controls">
+      <input type="text" id="guessInput" placeholder="Enter your guess..." autocomplete="off" />
+      <button id="submitBtn">Submit</button>
+    </div>
+
+    <div class="message" id="message"></div>
+    <div class="score" id="score">Score: 0</div>
+    <div class="small">Tip: You can type with or without spaces (e.g., "data center" or "datacenter").</div>
+  </div>
+
+  <script>
+    const words = [
+      { word: "api", hint: "Connects applications through endpoints." },
+      { word: "cloud", hint: "Stores and processes data over the internet." },
+      { word: "server", hint: "Computes and provides services to clients." },
+      { word: "docker", hint: "Used for containerization of applications." },
+      { word: "aws", hint: "Amazon's cloud platform." },
+      { word: "azure", hint: "Microsoft's cloud platform." },
+      { word: "backup", hint: "Used to recover data after loss." },
+      { word: "encryption", hint: "Secures data by converting it into code." },
+      { word: "scaling", hint: "Expanding resources based on demand." },
+      { word: "networking", hint: "Connecting multiple systems together." },
+      { word: "virtualization", hint: "Abstracting hardware to create virtual machines." },
+      { word: "mapreduce", hint: "Model for processing large datasets in parallel." },
+      { word: "cloud haskell", hint: "Haskell-based distributed programming framework." },
+      { word: "data center", hint: "Facility housing computer systems and networking." },
+      { word: "elasticity", hint: "Auto-scaling resources based on demand." },
+      { word: "framework", hint: "Reusable structure or set of libraries." },
+      { word: "multicore", hint: "Processor with multiple cores for parallelism." },
+      { word: "resource pooling", hint: "Sharing computing resources among multiple users." },
+      { word: "multi tenancy", hint: "Single instance serving multiple tenants." }
+    ];
+
+    function shuffleArray(a) {
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+    }
+    shuffleArray(words);
+
+    let currentIndex = 0;
+    let score = 0;
+    let timeLeft = 15;
+    let timerInterval = null;
+    const TIME_PER_WORD = 15;
+
+    const hintEl = document.getElementById("hint");
+    const wordDisplayEl = document.getElementById("wordDisplay");
+    const timerEl = document.getElementById("timer");
+    const guessInput = document.getElementById("guessInput");
+    const messageEl = document.getElementById("message");
+    const scoreEl = document.getElementById("score");
+    const submitBtn = document.getElementById("submitBtn");
+
+    function normalize(s) {
+      return s.replace(/\s+/g, "").toLowerCase();
+    }
+
+    function makeMasked(word) {
+      let firstIdx = null;
+      for (let i = 0; i < word.length; i++) {
+        if (word[i] !== " ") { firstIdx = i; break; }
+      }
+      let out = "";
+      for (let i = 0; i < word.length; i++) {
+        const ch = word[i];
+        if (ch === " ") {
+          out += "  ";
+        } else if (i === firstIdx) {
+          out += ch.toUpperCase() + " ";
+        } else {
+          out += "_ ";
+        }
+      }
+      return out.trim();
+    }
+
+    function startTimer() {
+      timeLeft = TIME_PER_WORD;
+      timerEl.innerText = "Time Left: " + timeLeft + "s";
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timerEl.innerText = "Time Left: " + timeLeft + "s";
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          timeUp();
+        }
+      }, 1000);
+    }
+
+    function displayWord() {
+      if (currentIndex >= words.length) {
+        endGame();
+        return;
+      }
+      const current = words[currentIndex];
+      hintEl.innerText = "Hint: " + current.hint;
+      wordDisplayEl.innerText = makeMasked(current.word);
+      guessInput.value = "";
+      guessInput.focus();
+      messageEl.innerText = "";
+      startTimer();
+    }
+
+    function checkGuess() {
+      clearInterval(timerInterval);
+      const userGuess = normalize(guessInput.value.trim());
+      const correct = normalize(words[currentIndex].word);
+
+      if (userGuess === "") {
+        messageEl.innerText = "⚠️ Please type a guess!";
+        messageEl.style.color = "#ffcc80";
+        setTimeout(nextWord, 1200);
+        return;
+      }
+
+      if (userGuess === correct) {
+        score++;
+        messageEl.innerText = "✅ Correct!";
+        messageEl.style.color = "#a5d6a7";
+      } else {
+        messageEl.innerText = "❌ Wrong! Correct answer: " + words[currentIndex].word.toUpperCase();
+        messageEl.style.color = "#ef9a9a";
+      }
+
+      scoreEl.innerText = "Score: " + score;
+      setTimeout(nextWord, 1400);
+    }
+
+    function timeUp() {
+      messageEl.innerText = "⏰ Time's Up! Correct answer: " + words[currentIndex].word.toUpperCase();
+      messageEl.style.color = "#ffcc80";
+      setTimeout(nextWord, 1400);
+    }
+
+    function nextWord() {
+      currentIndex++;
+      if (currentIndex < words.length) {
+        displayWord();
+      } else {
+        endGame();
+      }
+    }
+
+    function endGame() {
+      clearInterval(timerInterval);
+      hintEl.innerText = "Game Over!";
+      wordDisplayEl.innerText = "🎉 Final Score: " + score + " / " + words.length;
+      guessInput.style.display = "none";
+      submitBtn.style.display = "none";
+      timerEl.style.display = "none";
+      messageEl.style.color = "#ffffff";
+      messageEl.innerText = "Thanks for playing!";
+    }
+
+    submitBtn.addEventListener("click", checkGuess);
+    guessInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") checkGuess();
+    });
+
+    displayWord();
+  </script>
+</body>
+</html>
